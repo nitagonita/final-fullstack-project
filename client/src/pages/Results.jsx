@@ -8,7 +8,10 @@ import { useAuth } from "../context/AuthContext.jsx";
 
 export default function Results() {
   const [params] = useSearchParams();
-  const { user } = useAuth();
+  const { user, loadingAuth } = useAuth();
+
+  // ✅ tunggu auth selesai supaya recent tersimpan ke user, bukan guest
+  if (loadingAuth) return <p style={{ padding: 12 }}>Loading...</p>;
 
   // ✅ per-user key (biar tidak share antar akun)
   const recentKey = user?._id
@@ -35,10 +38,12 @@ export default function Results() {
 
   useEffect(() => {
     if (!qRaw) return;
+    if (!user?._id) return; // ✅ jangan simpan ke guest
+
     setRecent((prev) => Array.from(new Set([qRaw, ...prev])).slice(0, 5));
     document.title = `Results for "${qRaw}" – Page ${page}`;
     window.scrollTo(0, 0);
-  }, [qRaw, page, setRecent]);
+  }, [qRaw, page, user?._id, setRecent]);
 
   if (!qRaw) return <p style={{ padding: 12 }}>Enter a search first.</p>;
   if (q === "" && !y) {

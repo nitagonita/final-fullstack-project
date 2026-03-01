@@ -10,7 +10,10 @@ import { useAuth } from "../context/AuthContext.jsx";
 
 export default function Home() {
   const nav = useNavigate();
-  const { user } = useAuth();
+  const { user, loadingAuth } = useAuth();
+
+  // ✅ tunggu auth selesai supaya key tidak sempat jadi guest
+  if (loadingAuth) return <p style={{ padding: 12 }}>Loading...</p>;
 
   // ✅ per-user keys (biar tidak share antar akun)
   const favKey = user?._id ? `favourites_${user._id}` : "favourites_guest";
