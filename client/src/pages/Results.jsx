@@ -1,128 +1,147 @@
-import { useEffect } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+// src/pages/Results.jsx
+import { useEffect, useMemo } from "react";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import Section from "../components/Section.jsx";
+import MovieGrid from "../components/MovieGrid.jsx";
+import SkeletonGrid from "../components/SkeletonGrid.jsx";
+import { useLocalStorage } from "../hooks/useLocalStorage.js";
 import { useFetch } from "../hooks/useFetch.js";
 import { omdbSearch } from "../services/omdb.js";
-import { useLocalStorage } from "../hooks/useLocalStorage.js";
-import SkeletonGrid from "../components/SkeletonGrid.jsx";
 import { useAuth } from "../context/AuthContext.jsx";
 
 export default function Results() {
-  const [params] = useSearchParams();
+  const nav = useNavigate();
+  const [params, setParams] = useSearchParams();
   const { user, loadingAuth } = useAuth();
 
-  // ✅ tunggu auth selesai supaya recent tersimpan ke user, bukan guest
-  if (loadingAuth) return <p style={{ padding: 12 }}>Loading...</p>;
+  /**
+   * ⚠️ IMPORTANT:
+   * Jangan return sebelum hooks.
+   * Kita bikin uid "loading" sementara agar hooks selalu kepanggil konsisten.
+   */
+  const uid = loadingAuth ? "loading" : user?._id || "guest";
 
-  // ✅ per-user key (biar tidak share antar akun)
-  const recentKey = user?._id
-    ? `recent-searches_${user._id}`
-    : "recent-searches_guest";
-
-  // raw text dari URL (tetap dipakai untuk recent & pager)
-  const qRaw = params.get("q") || "";
-  const page = Number(params.get("page") || 1);
-  const type = params.get("type") || ""; // tetap dipakai diam-diam
-
-  // Deteksi 4-digit tahun dalam q (mis. "avengers 2012") — tetap dipakai diam-diam
-  const yearInQ = qRaw.match(/\b(19|20)\d{2}\b/);
-  const inferredY = params.get("y") || (yearInQ ? yearInQ[0] : "");
-  const q = yearInQ ? qRaw.replace(yearInQ[0], "").trim() : qRaw;
-  const y = inferredY;
-
-  // Build URL request (tetap sertakan type & y untuk hasil akurat)
-  const url = q ? omdbSearch(q, page, { type, y }) : null;
-  const { data, loading, error } = useFetch(url, [q, page, type, y]);
-
-  // ✅ recent disimpan per-user
+  // ✅ per-user key untuk recent searches
+  const recentKey = `recent-searches_${uid}`;
   const [recent, setRecent] = useLocalStorage(recentKey, []);
 
+  // ambil query dari URL: /results?q=batman&page=1
+  const q = (params.get("q") || "").trim();
+  const page = Number(params.get("page") || "1");
+
+  // fetch hanya kalau q ada
+  const url = q ? omdbSearch(q, page) : null;
+  const { data, loading, error } = useFetch(url, [url]);
+
+  // simpan ke Recent Searches (tunggu auth selesai supaya key tidak jadi guest)
   useEffect(() => {
-    if (!qRaw) return;
-    if (!user?._id) return; // ✅ jangan simpan ke guest
+    if (loadingAuth) return;
+    if (!q) return;
 
-    setRecent((prev) => Array.from(new Set([qRaw, ...prev])).slice(0, 5));
-    document.title = `Results for "${qRaw}" – Page ${page}`;
-    window.scrollTo(0, 0);
-  }, [qRaw, page, user?._id, setRecent]);
+    setRecent((prev) => {
+      const next = [q, ...prev.filter((x) => x !== q)].slice(0, 10);
+      return next;
+    });
+  }, [loadingAuth, q, setRecent]);
 
-  if (!qRaw) return <p style={{ padding: 12 }}>Enter a search first.</p>;
-  if (q === "" && !y) {
-    return (
-      <p style={{ padding: 12 }}>
-        Please type a title (e.g. <em>avengers</em> or <em>avengers 2012</em>).
-      </p>
-    );
+  // bersihkan hasil: buang Poster N/A
+  const items = useMemo(() => {
+    const list = data?.Search || [];
+    return list.filter((m) => m.Poster && m.Poster !== "N/A");
+  }, [data]);
+
+  const totalResults = Number(data?.totalResults || 0);
+  const totalPages = totalResults ? Math.ceil(totalResults / 10) : 0;
+
+  function goToPage(nextPage) {
+    const p = Math.max(1, nextPage);
+    setParams({ q, page: String(p) });
+    window.scrollTo({ top: 0, behavior: "smooth" });
   }
-
-  if (loading) return <SkeletonGrid count={10} />;
-
-  if (error) {
-    return (
-      <p role="alert" style={{ color: "crimson", padding: 12 }}>
-        Error: {error.message}
-      </p>
-    );
-  }
-
-  const items = data?.Search || [];
-  const total = Number(data?.totalResults || 0);
-  const pages = Math.max(1, Math.ceil(total / 10));
-
-  // Pager: tetap bawa qRaw; y/type ikut DIAM-DIAM tapi tidak ditampilkan
-  const nextQs = (p) => {
-    const sp = new URLSearchParams({ q: qRaw, page: String(p) });
-    if (type) sp.set("type", type);
-    if (y) sp.set("y", y);
-    return `/results?${sp.toString()}`;
-  };
 
   return (
     <section>
-      {/* Judul TANPA menampilkan type/y */}
-      <h1>Results for “{q || qRaw}”</h1>
+      <h1>Results</h1>
 
-      {/* Status bar TANPA menampilkan type/y */}
-      <p style={{ color: "var(--muted)", margin: "8px 0" }}>
-        {total ? (
-          <>
-            Page {page} of {pages} • {total} results
-          </>
-        ) : (
-          "No results"
+      <div style={{ margin: "10px 0 14px", display: "flex", gap: 10 }}>
+        <button className="btn" onClick={() => nav("/search")}>
+          ← Back to Search
+        </button>
+
+        {!!q && (
+          <small style={{ opacity: 0.7, alignSelf: "center" }}>
+            Query: <strong>{q}</strong> • Page {page}
+            {totalPages ? ` / ${totalPages}` : ""}
+          </small>
         )}
-      </p>
+      </div>
 
-      {data?.Response === "False" ? (
-        <p role="alert" style={{ color: "crimson" }}>
-          {data?.Error || "No results."}
+      {/* Kalau user masuk /results tanpa q */}
+      {!q ? (
+        <p>
+          No query. Go to <Link to="/search">Search</Link>.
         </p>
-      ) : items.length === 0 ? (
-        <p>No results found. Try a different keyword.</p>
+      ) : loading ? (
+        <SkeletonGrid />
+      ) : error ? (
+        <p role="alert">
+          Failed to load results{" "}
+          <small style={{ opacity: 0.7 }}>
+            ({String(error?.message || error)})
+          </small>
+        </p>
+      ) : data?.Response === "False" ? (
+        <p>
+          No results for <strong>{q}</strong>.{" "}
+          <small style={{ opacity: 0.7 }}>{data?.Error}</small>
+        </p>
       ) : (
-        <ul className="grid">
-          {items.map((m) => (
-            <li key={m.imdbID} className="card">
-              <Link to={`/movie/${m.imdbID}`}>
-                <img
-                  src={m.Poster !== "N/A" ? m.Poster : "/placeholder.svg"}
-                  alt={m.Title}
-                  loading="lazy"
-                  onError={(e) => {
-                    e.currentTarget.src = "/placeholder.svg";
-                    e.currentTarget.onerror = null;
-                  }}
-                />
-                <h3>{m.Title}</h3>
-              </Link>
-            </li>
-          ))}
-        </ul>
-      )}
+        <>
+          <Section
+            title={
+              <>
+                Showing results for: <strong>{q}</strong>
+              </>
+            }
+          >
+            <MovieGrid items={items} />
+          </Section>
 
-      <nav className="pager">
-        {page > 1 && <Link to={nextQs(page - 1)}>Prev</Link>}
-        {page * 10 < total && <Link to={nextQs(page + 1)}>Next</Link>}
-      </nav>
+          <div style={{ display: "flex", gap: 10, margin: "16px 0" }}>
+            <button
+              className="btn"
+              disabled={page <= 1}
+              onClick={() => goToPage(page - 1)}
+            >
+              Prev
+            </button>
+
+            <button
+              className="btn"
+              disabled={totalPages ? page >= totalPages : items.length < 10}
+              onClick={() => goToPage(page + 1)}
+            >
+              Next
+            </button>
+          </div>
+
+          <Section title="Recent Searches">
+            {!recent.length ? (
+              <p>No recent searches.</p>
+            ) : (
+              <ul>
+                {recent.map((s) => (
+                  <li key={s}>
+                    <Link to={`/results?q=${encodeURIComponent(s)}&page=1`}>
+                      {s}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Section>
+        </>
+      )}
     </section>
   );
 }

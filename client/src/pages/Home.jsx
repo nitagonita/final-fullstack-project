@@ -12,14 +12,16 @@ export default function Home() {
   const nav = useNavigate();
   const { user, loadingAuth } = useAuth();
 
-  // ✅ tunggu auth selesai supaya key tidak sempat jadi guest
-  if (loadingAuth) return <p style={{ padding: 12 }}>Loading...</p>;
+  /**
+   * ⚠️ IMPORTANT:
+   * Jangan return sebelum hooks.
+   * Kita bikin uid "loading" sementara agar hooks selalu kepanggil konsisten.
+   */
+  const uid = loadingAuth ? "loading" : user?._id || "guest";
 
   // ✅ per-user keys (biar tidak share antar akun)
-  const favKey = user?._id ? `favourites_${user._id}` : "favourites_guest";
-  const recentKey = user?._id
-    ? `recent-searches_${user._id}`
-    : "recent-searches_guest";
+  const favKey = `favourites_${uid}`;
+  const recentKey = `recent-searches_${uid}`;
 
   const [favs] = useLocalStorage(favKey, []);
   const [recent] = useLocalStorage(recentKey, []);
@@ -35,6 +37,8 @@ export default function Home() {
     "mission impossible",
     "barbie",
   ];
+
+  // pilih 3 seed pertama (kamu bisa random kalau mau)
   const picks = TRENDING_SEEDS.slice(0, 3);
 
   const r1 = useFetch(omdbSearch(picks[0], 1), [picks[0]]);
@@ -47,6 +51,7 @@ export default function Home() {
       r2.data?.Search || [],
       r3.data?.Search || [],
     ];
+
     const map = new Map();
     pools
       .flat()
@@ -54,91 +59,102 @@ export default function Home() {
       .forEach((m) => {
         if (!map.has(m.imdbID)) map.set(m.imdbID, m);
       });
+
     return Array.from(map.values()).slice(0, 12);
   }, [r1.data, r2.data, r3.data]);
 
   const trendingLoading = r1.loading || r2.loading || r3.loading;
   const trendingError = r1.error || r2.error || r3.error;
 
-  // --- Recommended for You (seed dari judul favourite pertama; fallback 'comedy') ---
+  // --- Recommended for You (seed dari favourite pertama; fallback 'comedy') ---
   const seed = favs[0]?.Title || "comedy";
   const rec = useFetch(omdbSearch(seed, 1), [seed]);
-  const recommended = rec.data?.Search?.slice(0, 12) || [];
+
+  const recommended = rec.data?.Search
+    ? rec.data.Search.filter((m) => m.Poster && m.Poster !== "N/A").slice(0, 12)
+    : [];
+
   const recommendedLoading = rec.loading;
   const recommendedError = rec.error;
 
   return (
     <section>
-      <h1>Welcome to Movie Explorer</h1>
-      <p style={{ marginTop: 0 }}>Discover movies, series, and more.</p>
+      {loadingAuth ? (
+        <p style={{ padding: 12 }}>Loading...</p>
+      ) : (
+        <>
+          <h1>Welcome to Movie Explorer</h1>
+          <p style={{ marginTop: 0 }}>Discover movies, series, and more.</p>
 
-      <div style={{ margin: "16px 0" }}>
-        <Link to="/search" className="btn">
-          Start Searching →
-        </Link>
-      </div>
+          <div style={{ margin: "16px 0" }}>
+            <Link to="/search" className="btn">
+              Start Searching →
+            </Link>
+          </div>
 
-      <Section
-        title="New & Trending"
-        action={
-          <button
-            className="btn"
-            onClick={() =>
-              nav(`/results?q=${encodeURIComponent(picks[0])}&page=1`)
+          <Section
+            title="New & Trending"
+            action={
+              <button
+                className="btn"
+                onClick={() =>
+                  nav(`/results?q=${encodeURIComponent(picks[0])}&page=1`)
+                }
+              >
+                See all
+              </button>
             }
           >
-            See all
-          </button>
-        }
-      >
-        {trendingLoading ? (
-          <SkeletonGrid />
-        ) : trendingError ? (
-          <p role="alert">Failed to load trending.</p>
-        ) : (
-          <MovieGrid items={trending} />
-        )}
-      </Section>
+            {trendingLoading ? (
+              <SkeletonGrid />
+            ) : trendingError ? (
+              <p role="alert">Failed to load trending.</p>
+            ) : (
+              <MovieGrid items={trending} />
+            )}
+          </Section>
 
-      <Section
-        title="Recommended for You"
-        action={<small style={{ opacity: 0.7 }}>seed: {seed}</small>}
-      >
-        {recommendedLoading ? (
-          <SkeletonGrid />
-        ) : recommendedError ? (
-          <p role="alert">Failed to load recommendations.</p>
-        ) : (
-          <MovieGrid items={recommended} />
-        )}
-      </Section>
+          <Section
+            title="Recommended for You"
+            action={<small style={{ opacity: 0.7 }}>seed: {seed}</small>}
+          >
+            {recommendedLoading ? (
+              <SkeletonGrid />
+            ) : recommendedError ? (
+              <p role="alert">Failed to load recommendations.</p>
+            ) : (
+              <MovieGrid items={recommended} />
+            )}
+          </Section>
 
-      <Section title="Recent Searches">
-        {!recent.length ? (
-          <p>No recent searches.</p>
-        ) : (
-          <ul>
-            {recent.map((q) => (
-              <li key={q}>
-                <Link to={`/results?q=${encodeURIComponent(q)}&page=1`}>
-                  {q}
-                </Link>
-              </li>
-            ))}
-          </ul>
-        )}
-      </Section>
+          <Section title="Recent Searches">
+            {!recent.length ? (
+              <p>No recent searches.</p>
+            ) : (
+              <ul>
+                {recent.map((q) => (
+                  <li key={q}>
+                    <Link to={`/results?q=${encodeURIComponent(q)}&page=1`}>
+                      {q}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Section>
 
-      <Section
-        title="Your Favourites"
-        action={<Link to="/favourites">See all</Link>}
-      >
-        {!favs.length ? (
-          <p>No favourites yet.</p>
-        ) : (
-          <MovieGrid items={favs.slice(0, 12)} />
-        )}
-      </Section>
+          <Section
+            title="Your Favourites"
+            action={<Link to="/favourites">See all</Link>}
+          >
+            {!favs.length ? (
+              <p>No favourites yet.</p>
+            ) : (
+              <MovieGrid items={favs.slice(0, 12)} />
+            )}
+          </Section>
+        </>
+      )}
     </section>
   );
 }
