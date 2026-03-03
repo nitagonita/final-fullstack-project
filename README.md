@@ -1,101 +1,71 @@
-🎬 OMDb Movie Tracker
+🎬 Movie Explorer — Production Full Stack Application
 
-Full-stack movie tracking application built with React, Express, and MongoDB.
+A production-ready full stack movie platform built with React, Express, and MongoDB Atlas.
 
-Users can:
+Users can securely create accounts, search movies via OMDb, manage favourites, and write personal reviews with full CRUD functionality.
 
-Search movies via the OMDb API
+🌐 Live Application
 
-Save personal favorites
+Frontend (Vercel)
+https://final-fullstack-project-sooty.vercel.app
 
-Write and manage movie reviews
+Backend API (Render)
+https://final-fullstack-project-api.onrender.com
 
-Maintain authenticated sessions securely
+🧩 Project Overview
 
-📌 Project Status
+This project demonstrates:
 
-Deployment in progress.
-This project will be deployed via Vercel (frontend) and Render (backend).
+Full authentication system with JWT
 
-✨ Core Features
-🔐 Authentication
+Secure API design with middleware
 
-User Registration
+Multi-user data isolation
 
-User Login
+RESTful CRUD architecture
 
-JWT-based authentication
+Production deployment with environment-based configuration
 
-Password hashing (bcrypt, 10 salt rounds)
+Cloud database integration
 
-Protected routes
+The application follows a client → API → database architecture and is fully deployed to production environments.
 
-Persistent login (stay logged in)
+🏗 System Architecture
 
-🎥 Movie Search
+Frontend (Vercel - React/Vite)
+⬇
+Backend (Render - Express API)
+⬇
+MongoDB Atlas (Cloud Database)
 
-Search movies using OMDb API
+Authentication Flow:
 
-Pagination support
+User registers or logs in
 
-Loading skeleton UI
+Server generates JWT (expires in 7 days)
 
-Error handling
+Token stored in localStorage
 
-Poster fallback image
+Token sent via Authorization: Bearer
 
-⭐ Favorites (Full CRUD)
+Middleware verifies token
 
-Add movie to favorites
+User attached to req.user
 
-Remove movie from favorites
+Protected routes executed
 
-View personal favorites list
-
-Multi-user isolation (users cannot access others’ data)
-
-📝 Reviews (Full CRUD)
-
-Create review
-
-View movie reviews
-
-Update own review
-
-Delete own review
-
-Public movie review display
-
-🛡 Security Implementation
-
-Environment variables (.env)
-
-.env.example template (no secrets committed)
-
-Helmet.js security headers
-
-CORS configuration
-
-Rate limiting on authentication routes
-
-JWT expiration
-
-Input validation & sanitization
-
-MongoDB injection protection via Mongoose
-
-🏗 Tech Stack
+🚀 Tech Stack
 Frontend
 
-React
+React (Vite)
 
 React Router
 
-Vite
-
-Context API
+Context API (Auth management)
 
 Custom Hooks
+
+OMDb API integration
 
 Backend
 
@@ -109,123 +79,188 @@ Mongoose
 
 JWT
 
-bcryptjs
+bcrypt
 
 Helmet
 
 express-rate-limit
 
-📂 Project Structure
-final-fullstack-project/
-│
-├── client/ → React frontend
-├── server/ → Express backend
-└── README.md
-⚙️ Local Development Setup
-1️⃣ Clone Repository
-git clone <repository-url>
-cd final-fullstack-project
-2️⃣ Backend Setup
-cd server
-npm install
+CORS (environment-based)
 
-Create a .env file inside server/:
+DevOps / Deployment
 
-PORT=5000
-MONGODB_URI=your_mongodb_connection_string
-JWT_SECRET=your_jwt_secret
-JWT_EXPIRES_IN=7d
-CLIENT_ORIGIN=http://localhost:5173
+Vercel (Frontend hosting)
 
-Start backend:
+Render (Backend hosting)
 
-npm run dev
-3️⃣ Frontend Setup
-cd client
-npm install
+MongoDB Atlas (Database)
 
-Create a .env file inside client/:
+Environment variables separation
 
-VITE_OMDB_KEY=your_omdb_api_key
-VITE_API_BASE_URL=http://localhost:5000
-
-Start frontend:
-
-npm run dev
-
-Open:
-
-http://localhost:5173
-🔑 Required Environment Variables
-Server
-Variable Purpose
-PORT Backend port
-MONGODB_URI MongoDB Atlas connection
-JWT_SECRET JWT signing key
-JWT_EXPIRES_IN Token expiration
-CLIENT_ORIGIN Frontend URL
-Client
-Variable Purpose
-VITE_OMDB_KEY OMDb API key
-VITE_API_BASE_URL Backend API base URL
-📡 API Overview
+🔐 Core Features
 Authentication
 
+Secure user registration
+
+Login with hashed passwords
+
+JWT expiration
+
+Protected routes
+
+Persistent login via /api/auth/me
+
+Per-user data isolation
+
+Favorites (Full CRUD)
+
+Add movie to favourites
+
+Remove favourite
+
+Update favourite
+
+Prevent duplicates
+
+Isolated by user ID
+
+Unique index (user + imdbID)
+
+Reviews (Full CRUD)
+
+Create review
+
+Edit review
+
+Delete review
+
+Per-user ownership validation
+
+🔒 Security Decisions
+
+Passwords hashed using bcrypt
+
+JWT expiration enforced
+
+Middleware-based route protection
+
+Unique compound index for favourites
+
+Rate limiting on authentication routes
+
+Helmet security headers enabled
+
+CORS restricted to production frontend
+
+Environment variables secured
+
+⚙️ Environment Variables
+Frontend
+VITE_OMDB_KEY=your_omdb_key
+VITE_API_BASE_URL=https://final-fullstack-project-api.onrender.com
+Backend
+PORT=5000
+MONGODB_URI=your_mongodb_connection
+JWT_SECRET=your_secret_key
+JWT_EXPIRES_IN=7d
+CLIENT_ORIGIN=https://final-fullstack-project-sooty.vercel.app
+🧪 API Endpoints
+Auth
+
 POST /api/auth/register
-
 POST /api/auth/login
-
 GET /api/auth/me
 
-Favorites
+Favorites (Protected)
 
 GET /api/favorites
-
 POST /api/favorites
-
+PUT /api/favorites/:id
 DELETE /api/favorites/:id
 
-Reviews
+Reviews (Protected)
 
-GET /api/reviews/movie/:imdbID
-
+GET /api/reviews
 POST /api/reviews
-
 PUT /api/reviews/:id
-
 DELETE /api/reviews/:id
 
-🧪 Demonstration Flow
+All protected routes require:
+Authorization: Bearer <token>
 
-Register new user
+🧠 Technical Challenges & Solutions
 
-Login
+1. Multi-user Data Isolation
 
-Search movie
+Problem: Different users were seeing the same favourites.
 
-Add to favorites
+Solution:
 
-Write a review
+Added user field to Favorite schema
 
-View favorites
+Created compound unique index (user + imdbID)
 
-Logout and login again
+Applied middleware-based protection
 
-🎥 Demo Video
+Filtered queries by req.user.\_id
 
-Demo video will be added before final submission.
+2. JWT Persistence
 
-🚀 Deployment Plan
+Problem: Users logged out after page refresh.
 
-Frontend: Vercel
+Solution:
 
-Backend: Render
+Implemented /api/auth/me endpoint
 
-Database: MongoDB Atlas
+Auto-fetch user on app load
 
-Deployment links will be updated after hosting configuration.
+Maintained token in localStorage
 
-👤 Author
+Built AuthContext provider
 
-Bootcamp Final Project
-Built by Nita
+3. Deployment CORS Issues
+
+Problem: Frontend could not communicate with backend in production.
+
+Solution:
+
+Used CLIENT_ORIGIN environment variable
+
+Removed hardcoded localhost
+
+Enabled credential-safe CORS configuration
+
+📈 What I Learned
+
+How to structure a production-level full stack project
+
+Proper JWT authentication flow
+
+Secure middleware design
+
+Cloud database deployment
+
+Debugging CORS and production environment issues
+
+Designing RESTful API routes with ownership validation
+
+Handling race conditions and duplicate entries in MongoDB
+
+📌 Future Improvements
+
+Refresh token implementation
+
+Role-based access control
+
+Pagination for favourites
+
+UI/UX enhancements
+
+Testing with Jest
+
+Docker containerization
+
+👩‍💻 Author
+
+Built as a Final Full Stack Bootcamp Project
+Nita
